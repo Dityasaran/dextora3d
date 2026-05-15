@@ -7,6 +7,16 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+FROM node:20-alpine AS development
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ENV NODE_ENV development
+# Set host to 0.0.0.0 so it's accessible from outside the container
+ENV HOST 0.0.0.0
+EXPOSE 5000
+CMD ["npm", "run", "dev"]
+
 # Rebuild the source code only when needed
 FROM node:20-alpine AS builder
 WORKDIR /app
@@ -50,9 +60,9 @@ COPY --from=builder /app/next.config.ts ./next.config.ts
 
 USER nextjs
 
-EXPOSE 3000
+EXPOSE 5000
 
-ENV PORT 3000
+ENV PORT 5000
 # set hostname to localhost
 ENV HOSTNAME "0.0.0.0"
 ENV HOST "0.0.0.0"

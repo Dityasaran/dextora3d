@@ -1,0 +1,15 @@
+services:
+  dextora3d:
+    build:
+      context: .
+      target: development
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "3000:5000"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=development

@@ -22,7 +22,7 @@ function OfficeLoadingFallback() {
         <RunningAvatarLoader
           size={28}
           trackWidth={76}
-          label="Loading..."
+          label="Loading Dextora..."
           labelClassName="text-muted-foreground"
         />
       </div>
