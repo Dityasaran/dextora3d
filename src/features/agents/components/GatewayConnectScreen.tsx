@@ -44,11 +44,11 @@ export const GatewayConnectScreen = ({
   const isLocal = useMemo(() => isLocalGatewayUrl(gatewayUrl), [gatewayUrl]);
   const localPort = useMemo(() => resolveLocalGatewayPort(gatewayUrl), [gatewayUrl]);
   const localGatewayCommand = useMemo(
-    () => `npx dextora gateway run --bind loopback --port ${localPort} --verbose`,
+    () => `npx openclaw gateway run --bind 0.0.0.0 --port ${localPort} --verbose`,
     [localPort]
   );
   const localGatewayCommandPnpm = useMemo(
-    () => `pnpm dextora gateway run --bind loopback --port ${localPort} --verbose`,
+    () => `pnpm openclaw gateway run --bind 0.0.0.0 --port ${localPort} --verbose`,
     [localPort]
   );
   const statusCopy = useMemo(() => {
@@ -181,7 +181,7 @@ export const GatewayConnectScreen = ({
             device:
           </p>
           <code className="mt-2 block overflow-x-auto whitespace-nowrap rounded-md bg-[var(--command-bg)] px-2.5 py-2 font-mono text-[11px] text-[var(--command-fg)]">
-            dextora devices approve --latest
+            openclaw devices approve --latest
           </code>
         </div>
       ) : null}
