@@ -6,6 +6,28 @@ const { createAccessGate } = require("./access-gate");
 const { createGatewayProxy } = require("./gateway-proxy");
 const { assertPublicHostAllowed, resolveHosts } = require("./network-policy");
 const { loadUpstreamGatewaySettings } = require("./studio-settings");
+const fs = require("node:fs");
+const path = require("node:path");
+
+// Load .env variables natively
+try {
+  const envPath = path.join(__dirname, "..", ".env");
+  if (fs.existsSync(envPath)) {
+    const envContent = fs.readFileSync(envPath, "utf-8");
+    envContent.split("\n").forEach((line) => {
+      const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
+      if (match) {
+        const key = match[1];
+        let value = match[2] || "";
+        if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+        if (value.startsWith("'") && value.endsWith("'")) value = value.slice(1, -1);
+        if (!process.env[key]) process.env[key] = value;
+      }
+    });
+  }
+} catch (e) {
+  // Ignore
+}
 
 const resolvePort = () => {
   const raw = process.env.PORT?.trim() || "3000";
@@ -103,7 +125,9 @@ async function main() {
   await app.prepare();
   const handleUpgrade = app.getUpgradeHandler();
   const handleServerUpgrade = (req, socket, head) => {
+    console.log("[upgrade] req.url =", req.url, "resolved =", resolvePathname(req.url));
     if (resolvePathname(req.url) === "/api/gateway/ws") {
+      console.log("[upgrade] Routing to proxy.handleUpgrade");
       proxy.handleUpgrade(req, socket, head);
       return;
     }

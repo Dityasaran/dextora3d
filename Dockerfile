@@ -11,10 +11,8 @@ FROM node:20-alpine AS development
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NODE_ENV development
-# Set host to 0.0.0.0 so it's accessible from outside the container
-ENV HOST 0.0.0.0
-EXPOSE 5000
+ENV NODE_ENV=development
+ENV HOST ::
 CMD ["npm", "run", "dev"]
 
 # Rebuild the source code only when needed

@@ -131,13 +131,17 @@ function createGatewayProxy(options) {
     };
 
     const forwardConnectFrame = (frame) => {
-      const browserHasAuth =
+      // Check if the browser supplied its own explicit token credential.
+      // Device auth (Ed25519 identity) is NOT a token — it still needs the
+      // server-side upstream token so the gateway can authorize the pairing.
+      const browserHasExplicitToken =
         hasNonEmptyToken(frame.params) ||
         hasNonEmptyPassword(frame.params) ||
-        hasNonEmptyDeviceToken(frame.params) ||
-        hasCompleteDeviceAuth(frame.params);
+        hasNonEmptyDeviceToken(frame.params);
 
-      if (!upstreamToken && !browserHasAuth) {
+      const browserHasAnyAuth = browserHasExplicitToken || hasCompleteDeviceAuth(frame.params);
+
+      if (!upstreamToken && !browserHasAnyAuth) {
         sendConnectError(
           "studio.gateway_token_missing",
           "Upstream gateway token is not configured on the Studio host."
@@ -145,12 +149,16 @@ function createGatewayProxy(options) {
         return;
       }
 
-      const connectFrame = browserHasAuth
-        ? frame
-        : {
-            ...frame,
-            params: injectAuthToken(frame.params, upstreamToken),
-          };
+      // Always inject the server-side token unless the browser already sent
+      // its own explicit token. Device auth alone is not sufficient — the
+      // gateway needs the token to authorize new device pairings.
+      const connectFrame =
+        browserHasExplicitToken || !upstreamToken
+          ? frame
+          : {
+              ...frame,
+              params: injectAuthToken(frame.params, upstreamToken),
+            };
       upstreamWs.send(JSON.stringify(connectFrame));
     };
 
@@ -168,6 +176,7 @@ function createGatewayProxy(options) {
         const settings = await loadUpstreamSettings();
         upstreamUrl = typeof settings?.url === "string" ? settings.url.trim() : "";
         upstreamToken = typeof settings?.token === "string" ? settings.token.trim() : "";
+        console.log("[proxy] startUpstream: url=", upstreamUrl, "token set:", upstreamToken.length > 0);
       } catch (err) {
         logError("Failed to load upstream gateway settings.", err);
         pendingUpstreamSetupError = {
@@ -178,6 +187,7 @@ function createGatewayProxy(options) {
       }
 
       if (!upstreamUrl) {
+        console.log("[proxy] startUpstream: no upstream URL configured");
         pendingUpstreamSetupError = {
           code: "studio.gateway_url_missing",
           message: "Upstream gateway URL is not configured on the Studio host.",
@@ -196,14 +206,17 @@ function createGatewayProxy(options) {
         return;
       }
 
+      console.log("[proxy] Connecting upstream to", upstreamUrl, "origin", upstreamOrigin);
       upstreamWs = new WebSocket(upstreamUrl, { origin: upstreamOrigin });
 
       upstreamWs.on("open", () => {
+        console.log("[proxy] Upstream WebSocket OPEN to", upstreamUrl);
         upstreamReady = true;
         maybeForwardPendingConnect();
       });
 
       upstreamWs.on("message", (upRaw) => {
+        console.log("[proxy] Upstream message:", String(upRaw ?? "").slice(0, 200));
         const upParsed = safeJsonParse(String(upRaw ?? ""));
         if (upParsed && isObject(upParsed) && upParsed.type === "res") {
           const resId = typeof upParsed.id === "string" ? upParsed.id : "";
@@ -218,6 +231,7 @@ function createGatewayProxy(options) {
 
       upstreamWs.on("close", (ev) => {
         const reason = typeof ev?.reason === "string" ? ev.reason : "";
+        console.log("[proxy] Upstream CLOSED code=", ev.code, "reason=", reason);
         if (!connectResponseSent && connectRequestId) {
           sendToBrowser(
             buildErrorResponse(
@@ -232,6 +246,7 @@ function createGatewayProxy(options) {
 
       upstreamWs.on("error", (err) => {
         logError("Upstream gateway WebSocket error.", err);
+        console.log("[proxy] Upstream ERROR:", err?.message);
         sendConnectError(
           "studio.upstream_error",
           "Failed to connect to upstream gateway WebSocket."

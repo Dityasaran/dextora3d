@@ -88,6 +88,7 @@ const loadUpstreamGatewaySettings = (env = process.env) => {
   const gateway = parsed && typeof parsed === "object" ? parsed.gateway : null;
   const url = typeof gateway?.url === "string" ? gateway.url.trim() : "";
   const token = typeof gateway?.token === "string" ? gateway.token.trim() : "";
+  
   if (!token) {
     const defaults = readOpenclawGatewayDefaults(env);
     if (defaults) {
@@ -97,7 +98,19 @@ const loadUpstreamGatewaySettings = (env = process.env) => {
         settingsPath,
       };
     }
+    
+    // Fall back to environment variables
+    const envUrl = env.CLAW3D_GATEWAY_URL?.trim();
+    const envToken = env.CLAW3D_GATEWAY_TOKEN?.trim();
+    if (envToken || envUrl) {
+      return {
+        url: url || envUrl || DEFAULT_GATEWAY_URL,
+        token: envToken || "",
+        settingsPath,
+      };
+    }
   }
+  
   return {
     url: url || DEFAULT_GATEWAY_URL,
     token,
